@@ -1,6 +1,7 @@
 nav {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 18px 32px;
     background-color: #ffffff;
@@ -18,7 +19,8 @@ nav a {
     transition: 0.2s ease;
 }
 
-nav a:hover {
+nav a:hover,
+nav a[aria-current='page'] {
     background-color: #eff6ff;
     color: #2563eb;
 }

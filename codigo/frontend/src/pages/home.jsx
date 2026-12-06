@@ -1,12 +1,13 @@
+import { Link } from 'react-router-dom';
 import homeStylesheet from "./css/home.css?url";
 import imageHome from "../assets/hospital.jpg";
 import usePageStyles from "../hooks/usePageStyles";
 
 const atalhos = [
-  { titulo: "Pacientes", texto: "Cadastre e gerencie os pacientes." },
-  { titulo: "Quartos", texto: "Veja os quartos disponíveis e ocupados." },
-  { titulo: "Internações", texto: "Acompanhe as internações em andamento." },
-  { titulo: "Agendamento", texto: "Organize consultas e procedimentos." },
+  { rota: "/pacientes", titulo: "Pacientes", texto: "Cadastre e gerencie os pacientes." },
+  { rota: "/quartos", titulo: "Quartos", texto: "Veja os quartos disponíveis e ocupados." },
+  { rota: "/internacoes", titulo: "Internações", texto: "Acompanhe as internações em andamento." },
+  { rota: "/consultas", titulo: "Consultas", texto: "Agende e acompanhe consultas." },
 ];
 
 export default function Home() {
@@ -20,11 +21,11 @@ export default function Home() {
           <p>
             Gerencie pacientes, internações, quartos e agendamentos em um só lugar.
           </p>
-          <button type="button" className="btn-novo">Ver pacientes</button>
+          <Link to="/pacientes" className="btn-novo">Ver pacientes</Link>
         </div>
 
         <div className="home-imagem">
-          {<img src={imageHome} alt="Imagem garimpada no pinterest" />}
+          {<img src={imageHome} alt="" />}
         </div>
       </section>
 
@@ -32,7 +33,7 @@ export default function Home() {
       <div className="home-atalhos">
         {atalhos.map((a) => (
           <div className="home-atalho" key={a.titulo}>
-            <h3>{a.titulo}</h3>
+            <h3><Link to={a.rota}>{a.titulo}</Link></h3>
             <p>{a.texto}</p>
           </div>
         ))}

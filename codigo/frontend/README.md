@@ -1,16 +1,39 @@
-# React + Vite
+# Frontend do Sistema Hospitalar
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Executar localmente
 
-Currently, two official plugins are available:
+Com o backend Spring Boot em execução na porta 8080, entre em `codigo/frontend` e rode:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm ci
+npm run dev
+```
 
-## React Compiler
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+O Vite encaminha chamadas de `/api` para o backend. Para outro endereço no
+desenvolvimento ou na prévia, configure `HOSPITAL_API_TARGET` no arquivo
+`.env.local` deste diretório. Em produção, configure o servidor para
+encaminhar `/api` removendo esse prefixo ou defina `VITE_API_URL` durante o
+build para a URL da API. Se o frontend e a API estiverem em origens diferentes,
+configure CORS no backend.
 
-## Expanding the ESLint configuration
+```sh
+npm run lint
+npm run build
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+## Integração da Sprint 3
+
+- As consultas aceitam filtros combinados por paciente, profissional, situação e
+  data. O formulário mostra profissionais compatíveis com o tipo e a especialidade.
+  A API valida a disponibilidade ao receber o agendamento.
+- Internações usam os quartos com vaga retornados pela API. A alta atualiza a
+  listagem e o quarto. O histórico inclui quarto, data de entrada e data de saída.
+- A fila de emergências ordena da prioridade crítica à baixa.
+- O painel calcula os indicadores a partir das listagens da API atual. O período
+  se aplica às consultas concluídas e usa a data de agendamento exposta pela API.
+- A versão atual do backend armazena registros em memória. Persistência,
+  autenticação, controle de sala cirúrgica e validações adicionais de concorrência
+  dependem da API. Os formulários exibem os erros retornados pelo servidor.
+

@@ -39,8 +39,8 @@ export function Retorno({ operacao }) {
 }
 
 function Campos({ campos, valores = {} }) {
-  return campos.map(({ nome, titulo, opcoes, ...atributos }) => (
-    <label key={nome}>
+  return campos.map(({ nome, titulo, opcoes, chave, ...atributos }) => (
+    <label key={chave ?? nome}>
       {titulo}
       {opcoes ? (
         <select name={nome} defaultValue={valores[nome] ?? ''} {...atributos}>
@@ -51,7 +51,7 @@ function Campos({ campos, valores = {} }) {
           })}
         </select>
       ) : (
-        <input name={nome} defaultValue={valores[nome] ?? ''} {...atributos} />
+        <input name={nome} defaultValue={atributos.value === undefined ? valores[nome] ?? '' : undefined} {...atributos} />
       )}
     </label>
   ))

@@ -8,6 +8,21 @@ export function comFiltros(path, filtros) {
   return query.size ? path + '?' + query : path
 }
 
+const mensagensHttp = {
+  400: 'Confira os dados informados.',
+  404: 'O registro solicitado não foi encontrado.',
+  409: 'A operação entrou em conflito com o estado atual dos registros.',
+  422: 'Os dados informados não atendem às regras do sistema.',
+}
+
+export class ErroApi extends Error {
+  constructor(status, problema) {
+    super(problema?.detail || problema?.message || mensagensHttp[status] || 'A API retornou o erro ' + status + '.')
+    this.name = 'ErroApi'
+    this.status = status
+  }
+}
+
 export async function api(path, { method = 'GET', body, signal } = {}) {
   let resposta
   try {
@@ -29,7 +44,7 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
   const dados = json ? await resposta.json().catch(() => null) : null
 
   if (!resposta.ok) {
-    throw new Error(dados?.detail || dados?.message || 'A API retornou o erro ' + resposta.status + '.')
+    throw new ErroApi(resposta.status, dados)
   }
   if (resposta.status === 204) return null
   if (dados === null) throw new Error('A API retornou uma resposta inválida.')

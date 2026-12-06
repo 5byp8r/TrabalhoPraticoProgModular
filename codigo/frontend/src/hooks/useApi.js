@@ -42,6 +42,7 @@ export function useOperacoes() {
       atualizar()
     } catch (erro) {
       setEstado({ erro: erro.message })
+      if (erro.status === 409 || erro.status === 422) atualizar()
     } finally {
       enviando.current = false
     }

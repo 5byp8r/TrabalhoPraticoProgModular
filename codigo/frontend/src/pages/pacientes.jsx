@@ -50,7 +50,7 @@ export default function Pacientes() {
           <h2>Histórico de {selecionado.nome}</h2>
           <button onClick={() => setSelecionado(null)}>Fechar histórico</button>
           <EstadoLista consulta={historico} atualizar={operacao.atualizar}>
-            {historico.dados && secoes.map(([tipo, titulo]) => (
+            {historico.dados && secoes.filter(([tipo]) => Array.isArray(historico.dados[tipo])).map(([tipo, titulo]) => (
               <section key={tipo}>
                 <h3>{titulo}</h3>
                 <Atendimentos tipo={tipo} registros={historico.dados[tipo]} />

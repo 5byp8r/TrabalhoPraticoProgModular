@@ -4,20 +4,23 @@ import { Cartao, EstadoLista, Filtros, Formulario, Pagina, Retorno } from '../co
 import { prioridades, rotulo } from '../dadosHospitalares'
 import { useApi, useOperacoes } from '../hooks/useApi'
 
-const camposFiltro = [{ nome: 'aguardando', titulo: 'Fila', opcoes: [
-  { id: 'true', nome: 'Aguardando avaliação' },
+const camposFiltro = [{ nome: 'situacao', titulo: 'Situação', required: true, opcoes: [
+  { id: 'AGUARDANDO_AVALIACAO', nome: 'Aguardando avaliação' },
+  { id: 'EM_ATENDIMENTO', nome: 'Em atendimento' },
+  { id: 'TODAS', nome: 'Todas as emergências' },
 ] }]
 
 export default function Emergencias() {
   const [criando, setCriando] = useState(false)
-  const [filtros, setFiltros] = useState({ aguardando: 'true' })
+  const [filtros, setFiltros] = useState({ situacao: 'AGUARDANDO_AVALIACAO' })
   const operacao = useOperacoes()
-  const lista = useApi(comFiltros('/consultas/emergencias', filtros), operacao.revisao)
+  const aguardandoAvaliacao = filtros.situacao === 'AGUARDANDO_AVALIACAO'
+  const lista = useApi(comFiltros('/consultas/emergencias', { aguardando: aguardandoAvaliacao || undefined }), operacao.revisao)
   const pacientes = useApi(criando ? '/pacientes' : null, operacao.revisao)
   const profissionais = useApi(criando ? '/profissionais' : null, operacao.revisao)
-  const ordenados = lista.dados?.toSorted(
-    (a, b) => prioridades.indexOf(a.prioridade) - prioridades.indexOf(b.prioridade) || a.id - b.id,
-  )
+  const registros = filtros.situacao === 'EM_ATENDIMENTO'
+    ? lista.dados?.filter((registro) => registro.situacao === 'EM_ATENDIMENTO')
+    : lista.dados
 
   return (
     <Pagina titulo="Emergências" acao={
@@ -39,9 +42,9 @@ export default function Emergencias() {
           <EstadoLista consulta={profissionais} atualizar={operacao.atualizar} vazio="Cadastre um profissional para continuar." />
         </Formulario>
       )}
-      <EstadoLista consulta={lista} atualizar={operacao.atualizar} vazio="Nenhuma emergência nesta fila.">
+      <EstadoLista consulta={{ ...lista, dados: registros }} atualizar={operacao.atualizar} vazio="Nenhuma emergência nesta situação.">
         <div className="hospital-grade">
-          {ordenados?.map((registro) => {
+          {registros?.map((registro) => {
             const aguardando = registro.situacao === 'AGUARDANDO_AVALIACAO'
             return (
               <Cartao key={registro.id} titulo={registro.pacienteNome} dados={[

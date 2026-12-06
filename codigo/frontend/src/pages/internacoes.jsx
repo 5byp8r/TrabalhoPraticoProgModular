@@ -76,10 +76,10 @@ export default function Internacoes() {
             <Cartao key={registro.id} titulo={registro.pacienteNome} dados={[
               ['Quarto', registro.quartoNumero], ['Responsável', registro.responsavelNome],
               ['Entrada', dataBrasileira(registro.dataEntrada)], ['Previsão de alta', dataBrasileira(registro.previsaoAlta)],
-              ['Alta', registro.ativa ? 'Em internação' : dataBrasileira(registro.dataAlta)],
+              ['Alta', !registro.dataAlta ? 'Em internação' : dataBrasileira(registro.dataAlta)],
               ['Observações', registro.observacoes],
             ]}>
-              {registro.ativa && <button disabled={operacao.pendente}
+              {!registro.dataAlta && <button disabled={operacao.pendente}
                 onClick={() => setFormulario({ tipo: 'alta', registro })}>Registrar alta</button>}
               <button disabled={operacao.pendente}
                 onClick={() => setFormulario({ tipo: 'observacoes', registro })}>Editar observações</button>

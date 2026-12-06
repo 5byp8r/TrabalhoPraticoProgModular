@@ -22,25 +22,35 @@ export default function Consultas() {
   const [formulario, setFormulario] = useState(null)
   const [modalidade, setModalidade] = useState('rotina')
   const [especialidade, setEspecialidade] = useState('')
+  const [dataHora, setDataHora] = useState('')
   const operacao = useOperacoes()
   const lista = useApi(comFiltros('/consultas', filtros), operacao.revisao)
   const pacientes = useApi('/pacientes', operacao.revisao)
   const profissionais = useApi('/profissionais', operacao.revisao)
   const especializada = modalidade === 'especializada'
   const encaminhamento = modalidade === 'encaminhamentos'
-  const especialidades = useApi(formulario?.tipo === 'nova' && especializada ? '/profissionais/especialidades' : null, operacao.revisao)
+  const novaConsulta = formulario?.tipo === 'nova'
+  const precisaEspecialista = especializada || encaminhamento
+  const especialidades = useApi(novaConsulta && precisaEspecialista ? '/profissionais/especialidades' : null, operacao.revisao)
+  const rotaDisponiveis = novaConsulta && precisaEspecialista && especialidade && dataHora
+    ? comFiltros('/profissionais/disponiveis', { especialidade, horario: dataHora })
+    : null
+  const disponiveis = useApi(rotaDisponiveis, operacao.revisao)
   const campoPaciente = { nome: 'pacienteId', titulo: 'Paciente', opcoes: pacientes.dados ?? [] }
   const clinicos = (profissionais.dados ?? []).filter((p) => p.tipo === 'CLINICO_GERAL')
-  const elegiveis = (profissionais.dados ?? []).filter((p) => {
-    if (especializada) return p.tipo === 'ESPECIALISTA' && p.especialidade === especialidade
-    if (encaminhamento) return p.tipo === 'ESPECIALISTA'
-    return p.tipo === 'CLINICO_GERAL'
-  })
+  const elegiveis = precisaEspecialista ? disponiveis.dados ?? [] : clinicos
 
   const camposNova = [
     { ...campoPaciente, required: true },
-    { nome: encaminhamento ? 'especialistaId' : 'medicoId', titulo: 'Profissional responsável', opcoes: elegiveis, required: true },
-    horario,
+    { ...horario, value: dataHora, onChange: (evento) => setDataHora(evento.target.value) },
+    {
+      nome: encaminhamento ? 'especialistaId' : 'medicoId',
+      titulo: precisaEspecialista ? 'Especialista disponível' : 'Clínico geral responsável',
+      opcoes: elegiveis,
+      required: true,
+      disabled: !elegiveis.length,
+      chave: precisaEspecialista ? (rotaDisponiveis ?? 'especialista') + ':' + operacao.revisao : 'medicoId',
+    },
     { nome: 'motivo', titulo: 'Motivo', required: true },
   ]
   if (encaminhamento) camposNova.unshift({ nome: 'clinicoId', titulo: 'Clínico que encaminha', opcoes: clinicos, required: true })
@@ -48,9 +58,10 @@ export default function Consultas() {
 
   return (
     <Pagina titulo="Consultas" acao={
-      <button disabled={operacao.pendente} onClick={() => {
+      <button disabled={operacao.pendente || novaConsulta} onClick={() => {
         setModalidade('rotina')
         setEspecialidade('')
+        setDataHora('')
         setFormulario({ tipo: 'nova' })
       }}>Nova consulta</button>
     }>
@@ -63,7 +74,7 @@ export default function Consultas() {
       <Retorno operacao={operacao} />
       {pacientes.erro && <EstadoLista consulta={pacientes} atualizar={operacao.atualizar} />}
       {profissionais.erro && <EstadoLista consulta={profissionais} atualizar={operacao.atualizar} />}
-      {formulario?.tipo === 'nova' && (
+      {novaConsulta && (
         <Formulario titulo="Nova consulta" campos={camposNova} pendente={operacao.pendente} fechar={fechar}
           bloqueado={!pacientes.dados?.length || !elegiveis.length || (encaminhamento && !clinicos.length)}
           salvar={(body) => operacao.executar('/consultas/' + modalidade, {
@@ -78,7 +89,7 @@ export default function Consultas() {
               {modalidades.map(({ id, nome }) => <option key={id} value={id}>{nome}</option>)}
             </select>
           </label>
-          {especializada && (
+          {precisaEspecialista && (
             <>
               <label>
                 Especialidade
@@ -91,9 +102,10 @@ export default function Consultas() {
             </>
           )}
           {pacientes.dados?.length === 0 && <p>Cadastre um paciente para continuar.</p>}
-          {profissionais.dados && (!especializada || especialidade) && !elegiveis.length && (
-            <p>Nenhum profissional compatível com a modalidade.</p>
+          {rotaDisponiveis && (
+            <EstadoLista consulta={disponiveis} atualizar={operacao.atualizar} vazio="Nenhum especialista disponível neste horário." />
           )}
+          {!precisaEspecialista && profissionais.dados && !clinicos.length && <p>Cadastre um clínico geral para continuar.</p>}
           {encaminhamento && profissionais.dados && !clinicos.length && <p>Cadastre um clínico geral para encaminhar.</p>}
         </Formulario>
       )}

@@ -1,86 +1,92 @@
-import internacoesStylesheet from "./css/internacoes.css?url";
-import usePageStyles from "../hooks/usePageStyles";
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { comFiltros } from '../api'
+import { Cartao, EstadoLista, Filtros, Formulario, Pagina, Retorno } from '../components/Hospital'
+import { dataBrasileira } from '../dadosHospitalares'
+import { useApi, useOperacoes } from '../hooks/useApi'
 
-const internacoes = [
-  {
-    id: "#2001",
-    paciente: "Ana Oliveira",
-    profissional: "Dr. Carlos César",
-    entrada: "05/10/2026",
-    altaPrevista: "12/10/2026",
-    altaEfetiva: "Ainda internada",
-    observacoes: "Acompanhamento pós-operatório.",
-    quarto: "Quarto 101",
-  },
-  {
-    id: "#2002",
-    paciente: "Carlos Santos",
-    profissional: "Dra. Fernanda Lima",
-    entrada: "01/10/2026",
-    altaPrevista: "08/10/2026",
-    altaEfetiva: "08/10/2026",
-    observacoes: "Alta realizada sem intercorrências.",
-    quarto: "Quarto 102",
-  },
-  {
-    id: "#2003",
-    paciente: "Mariana Costa",
-    profissional: "Dr. João Mendes",
-    entrada: "07/10/2026",
-    altaPrevista: "15/10/2026",
-    altaEfetiva: "Ainda internada",
-    observacoes: "Em observação clínica.",
-    quarto: "Quarto 103",
-  },
-];
+const observacoes = { nome: 'observacoes', titulo: 'Observações' }
+const dataAlta = { nome: 'dataAlta', titulo: 'Data da alta', type: 'date', required: true }
 
-function Internacoes() {
-  usePageStyles(internacoesStylesheet);
+export default function Internacoes() {
+  const [filtros, setFiltros] = useSearchParams()
+  const [formulario, setFormulario] = useState(null)
+  const operacao = useOperacoes()
+  const lista = useApi(comFiltros('/internacoes', Object.fromEntries(filtros)), operacao.revisao)
+  const pacientes = useApi('/pacientes', operacao.revisao)
+  const quartos = useApi('/quartos', operacao.revisao)
+  const vagas = useApi(formulario?.tipo === 'nova' ? '/quartos?somenteComVaga=true' : null, operacao.revisao)
+  const profissionais = useApi(formulario?.tipo === 'nova' ? '/profissionais' : null, operacao.revisao)
+  const quartosOpcoes = (quartos.dados ?? []).map((quarto) => ({ id: quarto.id, nome: 'Quarto ' + quarto.numero }))
+  const campoPaciente = { nome: 'pacienteId', titulo: 'Paciente', opcoes: pacientes.dados ?? [] }
+  const camposFiltro = [
+    campoPaciente,
+    { nome: 'quartoId', titulo: 'Quarto', opcoes: quartosOpcoes },
+    { nome: 'ativas', titulo: 'Situação', opcoes: [{ id: 'true', nome: 'Somente internações ativas' }] },
+  ]
+
+  const camposNova = [
+    { ...campoPaciente, required: true },
+    { nome: 'responsavelId', titulo: 'Profissional responsável', opcoes: profissionais.dados ?? [], required: true },
+    { nome: 'quartoId', titulo: 'Quarto com vaga', required: true, opcoes: (vagas.dados ?? []).map((quarto) => ({
+      id: quarto.id, nome: 'Quarto ' + quarto.numero + ' (' + (quarto.capacidadeMaxima - quarto.quantidadeAtual) + ' vaga(s))',
+    })) },
+    { nome: 'dataEntrada', titulo: 'Data de entrada', type: 'date' },
+    { nome: 'previsaoAlta', titulo: 'Previsão de alta', type: 'date' },
+    observacoes,
+  ]
+  const fechar = () => setFormulario(null)
 
   return (
-    <main className="container">
-      <header className="cabecalho">
-        <div>
-          <h1>Internações</h1>
-          <p>Gerencie as internações e acompanhe as altas dos pacientes.</p>
+    <Pagina titulo="Internações" acao={
+      <button onClick={() => setFormulario({ tipo: 'nova' })} disabled={operacao.pendente}>Nova internação</button>
+    }>
+      <Filtros key={filtros.toString() + ':' + Boolean(pacientes.dados) + ':' + Boolean(quartos.dados)}
+        campos={camposFiltro} valores={Object.fromEntries(filtros)} aplicar={setFiltros} />
+      <Retorno operacao={operacao} />
+      {formulario?.tipo === 'nova' && (
+        <Formulario titulo="Nova internação" campos={camposNova}
+          bloqueado={![pacientes, profissionais, vagas].every((item) => item.dados?.length)}
+          pendente={operacao.pendente} fechar={fechar}
+          salvar={(body) => operacao.executar('/internacoes', { method: 'POST', body }, 'Internação registrada.', fechar)}>
+          <EstadoLista consulta={pacientes} atualizar={operacao.atualizar} vazio="Cadastre um paciente para continuar." />
+          <EstadoLista consulta={profissionais} atualizar={operacao.atualizar} vazio="Cadastre um profissional para continuar." />
+          <EstadoLista consulta={vagas} atualizar={operacao.atualizar} vazio="Nenhum quarto com vaga." />
+        </Formulario>
+      )}
+      {formulario?.tipo === 'alta' && (
+        <Formulario key={formulario.registro.id} titulo={'Registrar alta de ' + formulario.registro.pacienteNome}
+          campos={[{ ...dataAlta, min: formulario.registro.dataEntrada }]} pendente={operacao.pendente}
+          fechar={fechar} salvar={(dados) => operacao.executar(
+            comFiltros('/internacoes/' + formulario.registro.id + '/alta', dados),
+            { method: 'PATCH' }, 'Alta registrada.', fechar,
+          )} />
+      )}
+      {formulario?.tipo === 'observacoes' && (
+        <Formulario key={formulario.registro.id} titulo={'Observações de ' + formulario.registro.pacienteNome}
+          campos={[{ ...observacoes, required: true }]} valores={formulario.registro} pendente={operacao.pendente}
+          fechar={fechar} salvar={(body) => operacao.executar(
+            '/internacoes/' + formulario.registro.id + '/observacoes',
+            { method: 'PUT', body }, 'Observações salvas.', fechar,
+          )} />
+      )}
+      <EstadoLista consulta={lista} atualizar={operacao.atualizar} vazio="Nenhuma internação encontrada.">
+        <div className="hospital-grade">
+          {lista.dados?.map((registro) => (
+            <Cartao key={registro.id} titulo={registro.pacienteNome} dados={[
+              ['Quarto', registro.quartoNumero], ['Responsável', registro.responsavelNome],
+              ['Entrada', dataBrasileira(registro.dataEntrada)], ['Previsão de alta', dataBrasileira(registro.previsaoAlta)],
+              ['Alta', !registro.dataAlta ? 'Em internação' : dataBrasileira(registro.dataAlta)],
+              ['Observações', registro.observacoes],
+            ]}>
+              {!registro.dataAlta && <button disabled={operacao.pendente}
+                onClick={() => setFormulario({ tipo: 'alta', registro })}>Registrar alta</button>}
+              <button disabled={operacao.pendente}
+                onClick={() => setFormulario({ tipo: 'observacoes', registro })}>Editar observações</button>
+            </Cartao>
+          ))}
         </div>
-
-        <button type="button" className="btn-novo">
-          + Nova internação
-        </button>
-      </header>
-
-      <section className="pesquisa">
-        <input
-          type="text"
-          placeholder="Pesquisar por paciente ou quarto..."
-        />
-        <span>{internacoes.length} internações</span>
-      </section>
-
-      <section className="lista-internacoes">
-        {internacoes.map((internacao) => (
-          <article className="card" key={internacao.id}>
-            <div className="dados">
-              <h2>{internacao.id}</h2>
-              <p><strong>Paciente:</strong> {internacao.paciente}</p>
-              <p><strong>Profissional de saúde:</strong> {internacao.profissional}</p>
-              <p><strong>Data de entrada:</strong> {internacao.entrada}</p>
-              <p><strong>Data prevista de alta:</strong> {internacao.altaPrevista}</p>
-              <p><strong>Data efetiva de alta:</strong> {internacao.altaEfetiva}</p>
-              <p><strong>Observações:</strong> {internacao.observacoes}</p>
-              <p><strong>Quarto associado:</strong> {internacao.quarto}</p>
-            </div>
-
-            <div className="acoes">
-              <button type="button" className="btn-editar">Editar</button>
-              <button type="button" className="btn-remover">Remover</button>
-            </div>
-          </article>
-        ))}
-      </section>
-    </main>
-  );
+      </EstadoLista>
+    </Pagina>
+  )
 }
-
-export default Internacoes;

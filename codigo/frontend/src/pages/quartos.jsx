@@ -1,141 +1,84 @@
-import quartosStylesheet from "./css/quartos.css?url";
-import usePageStyles from "../hooks/usePageStyles";
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { comFiltros } from '../api'
+import { Cartao, EstadoLista, Filtros, Formulario, Pagina, Retorno } from '../components/Hospital'
+import { dataBrasileira, rotulo, situacoesQuarto } from '../dadosHospitalares'
+import { useApi, useOperacoes } from '../hooks/useApi'
 
-// exemplo dos pacientes aí
-const quartos = [
-  { numero: 101, status: "Disponível", ala: "Clínica geral", leitos: 2, pacientes: [] },
-  { numero: 102, status: "Ocupado", ala: "Clínica geral", leitos: 2, pacientes: ["Maria Souza", "João Pereira"] },
-  { numero: 103, status: "Ocupado", ala: "Pediatria", leitos: 2, pacientes: ["Mariana Costa"] },
-  { numero: 104, status: "Indisponível", ala: "UTI", leitos: 1, pacientes: [], motivo: "Em manutenção" },
-];
-const pacientesCadastrados = ["Ana Oliveira", "Carlos Santos", "Gabriel Assis", "Davi Sollar"];
-
-// cor indicando a disponibilidade dos quartos
-const corDoStatus = {
-  "Disponível": "verde",
-  "Ocupado": "azul",
-  "Indisponível": "laranja",
-};
+const campos = [
+  { nome: 'numero', titulo: 'Número', required: true },
+  { nome: 'andar', titulo: 'Andar', type: 'number', min: 0, required: true },
+  { nome: 'capacidadeMaxima', titulo: 'Quantidade de leitos', type: 'number', min: 1, required: true },
+]
+const camposFiltro = [
+  { nome: 'situacao', titulo: 'Situação', opcoes: situacoesQuarto },
+  { nome: 'somenteComVaga', titulo: 'Disponibilidade', opcoes: [{ id: 'true', nome: 'Somente quartos com vaga' }] },
+]
 
 export default function Quartos() {
-  usePageStyles(quartosStylesheet);
+  const [filtros, setFiltros] = useState({})
+  const [criando, setCriando] = useState(false)
+  const [quartoSelecionado, setQuartoSelecionado] = useState(null)
+  const operacao = useOperacoes()
+  const lista = useApi(comFiltros('/quartos', filtros), operacao.revisao)
+  const internacoes = useApi(quartoSelecionado && '/quartos/' + quartoSelecionado.id + '/internacoes', operacao.revisao)
 
   return (
-    <>
-      
-
-      <main className="container">
-        <div className="cabecalho">
-          <div>
-            <h1>Quartos</h1>
-            <p className="subtitulo">Gerencie os quartos e os pacientes de cada um.</p>
+    <Pagina titulo="Quartos" acao={
+      <button onClick={() => setCriando(true)} disabled={operacao.pendente}>Novo quarto</button>
+    }>
+      <Filtros campos={camposFiltro} aplicar={setFiltros} />
+      <Retorno operacao={operacao} />
+      {criando && (
+        <Formulario campos={campos} titulo="Novo quarto" pendente={operacao.pendente}
+          fechar={() => setCriando(false)} salvar={(body) => operacao.executar(
+            '/quartos', { method: 'POST', body }, 'Quarto cadastrado.', () => setCriando(false),
+          )} />
+      )}
+      {quartoSelecionado && (
+        <section className="hospital-painel">
+          <h2>Internações ativas no quarto {quartoSelecionado.numero}</h2>
+          <div className="hospital-acoes">
+            <Link to={'/internacoes?quartoId=' + quartoSelecionado.id}>Ver histórico do quarto</Link>
+            <button type="button" onClick={() => setQuartoSelecionado(null)}>Fechar</button>
           </div>
-          <a href="#form-quarto" className="btn-principal">+ Novo quarto</a>
+          <EstadoLista consulta={internacoes} atualizar={operacao.atualizar} vazio="Nenhuma internação ativa neste quarto.">
+            <ul className="hospital-historico">
+              {internacoes.dados?.map((internacao) => (
+                <li key={internacao.id}>{internacao.pacienteNome} · Entrada em {dataBrasileira(internacao.dataEntrada)}</li>
+              ))}
+            </ul>
+          </EstadoLista>
+        </section>
+      )}
+      <EstadoLista consulta={lista} atualizar={operacao.atualizar} vazio="Nenhum quarto encontrado.">
+        <div className="hospital-grade">
+          {lista.dados?.map((quarto) => {
+            const manutencao = quarto.situacao === 'MANUTENCAO'
+            const rota = '/quartos/' + quarto.id
+            return (
+              <Cartao key={quarto.id} titulo={'Quarto ' + quarto.numero} dados={[
+                ['Andar', quarto.andar], ['Situação', rotulo(quarto.situacao)],
+                ['Leitos ocupados', quarto.quantidadeAtual + ' de ' + quarto.capacidadeMaxima],
+                ['Aceita internação', quarto.possuiVaga ? 'Sim' : 'Não'],
+              ]}>
+                <button type="button" onClick={() => setQuartoSelecionado(quarto)}>Ver internações ativas</button>
+                <button disabled={operacao.pendente || quarto.quantidadeAtual > 0} onClick={() => operacao.executar(
+                  rota + '/manutencao/' + (manutencao ? 'finalizar' : 'iniciar'),
+                  { method: 'PATCH' }, manutencao ? 'Manutenção finalizada.' : 'Manutenção iniciada.',
+                )}>{manutencao ? 'Finalizar manutenção' : 'Iniciar manutenção'}</button>
+                <button disabled={operacao.pendente || quarto.quantidadeAtual > 0} onClick={() => {
+                  if (window.confirm('Remover este quarto?')) {
+                    operacao.executar(rota, { method: 'DELETE' }, 'Quarto removido.', () => {
+                      setQuartoSelecionado((atual) => atual?.id === quarto.id ? null : atual)
+                    })
+                  }
+                }}>Remover</button>
+              </Cartao>
+            )
+          })}
         </div>
-
-        <div className="busca">
-          <input type="text" placeholder="Pesquisar quarto por número ou paciente..." />
-          <select defaultValue="">
-            <option value="">Todos os status</option>
-            <option>Disponível</option>
-            <option>Ocupado</option>
-            <option>Indisponível</option>
-          </select>
-          <span className="contador">{quartos.length} quartos</span>
-        </div>
-
-        <div className="lista">
-          {quartos.map((q) => (
-            <div className="card" key={q.numero}>
-              <div className="card-topo">
-                <div className="avatar">{q.numero}</div>
-
-                <div className="info">
-                  <h3>Quarto {q.numero}</h3>
-                  <p>
-                    <b>Status:</b>{" "}
-                    <span className={`status ${corDoStatus[q.status]}`}>{q.status}</span>
-                  </p>
-                  <p><b>Ala:</b> {q.ala}</p>
-                  {q.motivo ? (
-                    <p><b>Motivo:</b> {q.motivo}</p>
-                  ) : (
-                    <p><b>Leitos:</b> {q.pacientes.length}/{q.leitos} ocupados</p>
-                  )}
-                </div>
-
-                <div className="botoes">
-                  <a href="#form-quarto" className="btn-editar">Editar</a>
-                  <a href="#" className="btn-remover">Remover</a>
-                </div>
-              </div>
-
-              <div className="pacientes">
-                {q.status === "Indisponível" ? (
-                  <p className="vazio">Quarto indisponível para novos pacientes.</p>
-                ) : (
-                  <>
-                    {q.pacientes.length === 0 ? (
-                      <p className="vazio">Nenhum paciente neste quarto.</p>
-                    ) : (
-                      <ul>
-                        {q.pacientes.map((nome) => (
-                          <li key={nome}>
-                            {nome} <a href="#">Retirar</a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {q.pacientes.length < q.leitos && (
-                      <form>
-                        <select defaultValue="">
-                          <option value="">Selecione um paciente</option>
-                          {pacientesCadastrados.map((nome) => (
-                            <option key={nome}>{nome}</option>
-                          ))}
-                        </select>
-                        <button type="button" className="btn-editar">Adicionar</button>
-                      </form>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="card form" id="form-quarto">
-          <h2>Novo quarto</h2>
-          <form>
-            <label>
-              Número
-              <input type="text" placeholder="Ex.: 105" />
-            </label>
-            <label>
-              Ala
-              <select defaultValue="Clínica geral">
-                <option>Clínica geral</option>
-                <option>Pediatria</option>
-                <option>UTI</option>
-              </select>
-            </label>
-            <label>
-              Quantidade de leitos
-              <input type="number" min="1" defaultValue="2" />
-            </label>
-            <label>
-              Status
-              <select defaultValue="Disponível">
-                <option>Disponível</option>
-                <option>Indisponível (manutenção)</option>
-                <option>Indisponível (limpeza)</option>
-              </select>
-            </label>
-            <button type="button" className="btn-principal">Salvar quarto</button>
-          </form>
-        </div>
-      </main>
-    </>
-    );
+      </EstadoLista>
+    </Pagina>
+  )
 }

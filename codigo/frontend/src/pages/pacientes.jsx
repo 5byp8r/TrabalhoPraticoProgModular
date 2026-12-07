@@ -1,87 +1,85 @@
-import pacientesStylesheet from "./css/pacientes.css?url";
-import usePageStyles from "../hooks/usePageStyles";
+import { useState } from 'react'
+import { comFiltros } from '../api'
+import { Atendimentos, Cartao, EstadoLista, Filtros, Formulario, Pagina, Retorno } from '../components/Hospital'
+import { dataBrasileira } from '../dadosHospitalares'
+import { useApi, useOperacoes } from '../hooks/useApi'
+
+const campos = [
+  { nome: 'nome', titulo: 'Nome', required: true },
+  { nome: 'telefone', titulo: 'Telefone', type: 'tel', required: true },
+  { nome: 'endereco', titulo: 'Endereço', required: true },
+  { nome: 'email', titulo: 'E-mail', type: 'email', required: true },
+]
+const cadastro = [
+  ...campos,
+  { nome: 'cpf', titulo: 'CPF', required: true },
+  { nome: 'dataNascimento', titulo: 'Data de nascimento', type: 'date', required: true },
+]
+const secoes = [
+  ['consultas', 'Consultas'], ['internacoes', 'Internações'],
+  ['procedimentos', 'Procedimentos cirúrgicos'], ['emergencias', 'Emergências'],
+]
 
 export default function Pacientes() {
-  usePageStyles(pacientesStylesheet);
+  const [filtros, setFiltros] = useState({})
+  const [edicao, setEdicao] = useState(null)
+  const [selecionado, setSelecionado] = useState(null)
+  const operacao = useOperacoes()
+  const lista = useApi(comFiltros('/pacientes', filtros), operacao.revisao)
+  const historico = useApi(selecionado && '/pacientes/' + selecionado.id + '/historico', operacao.revisao)
 
   return (
-    <main className="container">
-        <header className="cabecalho">
-        <div>
-            <h1>Pacientes</h1>
-            <p>Gerencie os pacientes cadastrados.</p>
+    <Pagina titulo="Pacientes" acao={
+      <button onClick={() => setEdicao({})} disabled={operacao.pendente}>Novo paciente</button>
+    }>
+      <Filtros campos={[{ nome: 'busca', titulo: 'Nome ou CPF' }]} aplicar={setFiltros} />
+      <Retorno operacao={operacao} />
+      {edicao && (
+        <Formulario key={edicao.id ?? 'novo'} titulo={edicao.id ? 'Editar paciente' : 'Novo paciente'}
+          campos={edicao.id ? campos : cadastro} valores={edicao} pendente={operacao.pendente}
+          fechar={() => setEdicao(null)} salvar={(body) => operacao.executar(
+            edicao.id ? '/pacientes/' + edicao.id : '/pacientes',
+            { method: edicao.id ? 'PUT' : 'POST', body }, 'Paciente salvo.', () => {
+              setEdicao(null)
+              setSelecionado(null)
+            },
+          )} />
+      )}
+      {selecionado && (
+        <section className="hospital-painel">
+          <h2>Histórico de {selecionado.nome}</h2>
+          <button onClick={() => setSelecionado(null)}>Fechar histórico</button>
+          <EstadoLista consulta={historico} atualizar={operacao.atualizar}>
+            {historico.dados && secoes.filter(([tipo]) => Array.isArray(historico.dados[tipo])).map(([tipo, titulo]) => (
+              <section key={tipo}>
+                <h3>{titulo}</h3>
+                <Atendimentos tipo={tipo} registros={historico.dados[tipo]} />
+              </section>
+            ))}
+          </EstadoLista>
+        </section>
+      )}
+      <EstadoLista consulta={lista} atualizar={operacao.atualizar}>
+        <div className="hospital-grade">
+          {lista.dados?.map((paciente) => (
+            <Cartao key={paciente.id} titulo={paciente.nome} dados={[
+              ['CPF', paciente.cpf], ['Nascimento', dataBrasileira(paciente.dataNascimento)],
+              ['Telefone', paciente.telefone], ['Endereço', paciente.endereco], ['E-mail', paciente.email],
+            ]}>
+              <button onClick={() => setSelecionado(paciente)} disabled={operacao.pendente}>Ver histórico</button>
+              <button onClick={() => setEdicao(paciente)} disabled={operacao.pendente}>Editar</button>
+              <button disabled={operacao.pendente} onClick={() => {
+                if (window.confirm('Remover este paciente?')) operacao.executar(
+                  '/pacientes/' + paciente.id, { method: 'DELETE' }, 'Paciente removido.', () => {
+                    if (edicao?.id === paciente.id) setEdicao(null)
+                    if (selecionado?.id === paciente.id) setSelecionado(null)
+                  },
+                )
+              }}>Remover</button>
+            </Cartao>
+          ))}
         </div>
-
-        <button className="btn-novo">
-            + Novo paciente
-        </button>
-        </header>
-
-        <section className="pesquisa">
-        <input
-            type="text"
-            placeholder="Pesquisar paciente por nome ou CPF..."
-        />
-        <span>3 pacientes</span>
-        </section>
-
-        <section className="lista-pacientes">
-
-        <article className="card">
-            <div className="avatar">A</div>
-
-            <div className="dados">
-            <h2>Ana Oliveira</h2>
-            <p><strong>CPF:</strong> 123.456.789-00</p>
-            <p><strong>Data de nascimento:</strong> 15/03/1995</p>
-            <p><strong>Telefone:</strong> (31) 99999-1111</p>
-            <p><strong>Endereço:</strong> Rua das Flores, 123 - Belo Horizonte/MG</p>
-            <p><strong>E-mail:</strong> ana@email.com</p>
-            </div>
-
-            <div className="acoes">
-            <button className="btn-editar">Editar</button>
-            <button className="btn-remover">Remover</button>
-            </div>
-        </article>
-
-        <article className="card">
-            <div className="avatar">C</div>
-
-            <div className="dados">
-            <h2>Carlos Santos</h2>
-            <p><strong>CPF:</strong> 987.654.321-00</p>
-            <p><strong>Data de nascimento:</strong> 22/08/1988</p>
-            <p><strong>Telefone:</strong> (31) 98888-2222</p>
-            <p><strong>Endereço:</strong> Av. Brasil, 450 - Contagem/MG</p>
-            <p><strong>E-mail:</strong> carlos@email.com</p>
-            </div>
-
-            <div className="acoes">
-            <button className="btn-editar">Editar</button>
-            <button className="btn-remover">Remover</button>
-            </div>
-        </article>
-
-        <article className="card">
-            <div className="avatar">M</div>
-
-            <div className="dados">
-            <h2>Mariana Costa</h2>
-            <p><strong>CPF:</strong> 456.789.123-00</p>
-            <p><strong>Data de nascimento:</strong> 10/12/2001</p>
-            <p><strong>Telefone:</strong> (31) 97777-3333</p>
-            <p><strong>Endereço:</strong> Rua Central, 75 - Betim/MG</p>
-            <p><strong>E-mail:</strong> mariana@email.com</p>
-            </div>
-
-            <div className="acoes">
-            <button className="btn-editar">Editar</button>
-            <button className="btn-remover">Remover</button>
-            </div>
-        </article>
-
-        </section>
-    </main>
-  );
+      </EstadoLista>
+    </Pagina>
+  )
 }

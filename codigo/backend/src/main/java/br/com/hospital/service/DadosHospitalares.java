@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Component;
 import br.com.hospital.model.Atendimento;
 import br.com.hospital.model.AtendimentoEmergencia;
+import br.com.hospital.model.AtendimentoIndisponivelException;
 import br.com.hospital.model.Consulta;
 import br.com.hospital.model.Internacao;
 import br.com.hospital.model.Paciente;
@@ -31,7 +32,7 @@ public class DadosHospitalares {
 
     void exigirDisponibilidade(ProfissionalSaude profissional, LocalDateTime horario, Atendimento ignorado) {
         if (!estaDisponivel(profissional, horario, ignorado)) {
-            throw new IllegalStateException("O profissional já possui um atendimento neste horário.");
+            throw new AtendimentoIndisponivelException("O profissional já possui um atendimento neste horário.");
         }
     }
 
@@ -49,6 +50,22 @@ public class DadosHospitalares {
         return !consultaConflitante && !cirurgiaConflitante;
     }
 
+    void exigirPacienteDisponivel(Paciente paciente, LocalDateTime horario, Atendimento ignorado) {
+        if (horario == null) {
+            throw new IllegalArgumentException("A data e o horário devem ser informados.");
+        }
+        boolean consultaConflitante = consultas.listar().stream().anyMatch(c -> c != ignorado
+                && c.getPaciente() == paciente && horario.equals(c.getDataHora())
+                && c.getSituacao() != SituacaoConsulta.CANCELADA
+                && c.getSituacao() != SituacaoConsulta.NAO_COMPARECEU);
+        boolean cirurgiaConflitante = procedimentos.listar().stream().anyMatch(pr -> pr != ignorado
+                && pr.getPaciente() == paciente && horario.equals(pr.getDataHoraPrevista())
+                && pr.getSituacao() != SituacaoProcedimento.CANCELADO);
+        if (consultaConflitante || cirurgiaConflitante) {
+            throw new AtendimentoIndisponivelException("O paciente já possui um atendimento neste horário.");
+        }
+    }
+
     void exigirSemAtendimentoEmAndamento(ProfissionalSaude profissional) {
         boolean ocupado = consultas.listar().stream().anyMatch(c -> c.getMedico() == profissional
                 && c.getSituacao() == SituacaoConsulta.EM_ATENDIMENTO)
@@ -57,7 +74,7 @@ public class DadosHospitalares {
                 || emergencias.listar().stream().anyMatch(e -> e.getResponsavel() == profissional
                 && e.getSituacao() == SituacaoEmergencia.EM_ATENDIMENTO);
         if (ocupado) {
-            throw new IllegalStateException("O profissional já está realizando um atendimento.");
+            throw new AtendimentoIndisponivelException("O profissional já está realizando um atendimento.");
         }
     }
 

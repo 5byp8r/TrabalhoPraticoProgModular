@@ -10,6 +10,7 @@ import br.com.hospital.model.Especialidade;
 import br.com.hospital.model.MedicoClinicoGeral;
 import br.com.hospital.model.MedicoEspecialista;
 import br.com.hospital.model.Paciente;
+import br.com.hospital.model.ProfissionalIncompativelException;
 import br.com.hospital.model.ProfissionalSaude;
 import br.com.hospital.model.SituacaoConsulta;
 
@@ -24,6 +25,7 @@ public class ConsultaService {
             Paciente paciente = dados.pacientes.buscar(pacienteId);
             ProfissionalSaude medico = dados.profissionais.buscar(medicoId);
             dados.exigirDisponibilidade(medico, horario, null);
+            dados.exigirPacienteDisponivel(paciente, horario, null);
             return dados.consultas.adicionar(id ->
                     new ConsultaRotina(id, paciente, medico, horario, motivo));
         }
@@ -35,6 +37,7 @@ public class ConsultaService {
             Paciente paciente = dados.pacientes.buscar(pacienteId);
             ProfissionalSaude medico = dados.profissionais.buscar(medicoId);
             dados.exigirDisponibilidade(medico, horario, null);
+            dados.exigirPacienteDisponivel(paciente, horario, null);
             return dados.consultas.adicionar(id ->
                     new ConsultaEspecializada(id, paciente, medico, horario, motivo, especialidade));
         }
@@ -44,10 +47,10 @@ public class ConsultaService {
             LocalDateTime horario, String motivo) {
         synchronized (dados) {
             if (!(dados.profissionais.buscar(clinicoId) instanceof MedicoClinicoGeral)) {
-                throw new IllegalArgumentException("O encaminhamento deve ser realizado por um clínico geral.");
+                throw new ProfissionalIncompativelException("O encaminhamento deve ser realizado por um clínico geral.");
             }
             if (!(dados.profissionais.buscar(especialistaId) instanceof MedicoEspecialista especialista)) {
-                throw new IllegalArgumentException("O profissional de destino deve ser especialista.");
+                throw new ProfissionalIncompativelException("O profissional de destino deve ser especialista.");
             }
             return agendarEspecializada(pacienteId, especialistaId, horario, motivo, especialista.getEspecialidade());
         }
@@ -65,6 +68,7 @@ public class ConsultaService {
         synchronized (dados) {
             Consulta consulta = dados.consultas.buscar(id);
             dados.exigirDisponibilidade(consulta.getMedico(), horario, consulta);
+            dados.exigirPacienteDisponivel(consulta.getPaciente(), horario, consulta);
             consulta.agendarConsulta(horario);
             return consulta;
         }

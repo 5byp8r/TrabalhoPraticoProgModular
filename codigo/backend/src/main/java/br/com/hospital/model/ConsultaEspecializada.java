@@ -25,7 +25,7 @@ public class ConsultaEspecializada extends Consulta {
         }
         if (!(getMedico() instanceof MedicoEspecialista especialista)
                 || especialista.getEspecialidade() != especialidade) {
-            throw new IllegalArgumentException("O médico deve ser especialista na área solicitada.");
+            throw new ProfissionalIncompativelException("O médico deve ser especialista na área solicitada.");
         }
     }
 }

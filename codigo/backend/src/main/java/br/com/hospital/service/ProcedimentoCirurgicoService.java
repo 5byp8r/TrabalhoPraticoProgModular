@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import br.com.hospital.model.Cirurgiao;
 import br.com.hospital.model.Paciente;
 import br.com.hospital.model.ProcedimentoCirurgico;
+import br.com.hospital.model.ProfissionalIncompativelException;
 
 @Service
 public class ProcedimentoCirurgicoService {
@@ -18,9 +19,10 @@ public class ProcedimentoCirurgicoService {
         synchronized (dados) {
             Paciente paciente = dados.pacientes.buscar(pacienteId);
             if (!(dados.profissionais.buscar(cirurgiaoId) instanceof Cirurgiao cirurgiao)) {
-                throw new IllegalArgumentException("O procedimento exige um cirurgião responsável.");
+                throw new ProfissionalIncompativelException("O procedimento exige um cirurgião habilitado como responsável.");
             }
             dados.exigirDisponibilidade(cirurgiao, horario, null);
+            dados.exigirPacienteDisponivel(paciente, horario, null);
             return dados.procedimentos.adicionar(id ->
                     new ProcedimentoCirurgico(id, paciente, cirurgiao, descricao, tipoCirurgia, horario));
         }

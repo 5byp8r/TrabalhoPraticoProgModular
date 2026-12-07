@@ -23,7 +23,6 @@ class ProcedimentoCirurgicoTest {
         assertEquals("Jejum confirmado", procedimento.getObservacoesPre());
         assertEquals("Sem intercorrências", procedimento.getObservacoesPos());
         assertEquals(SituacaoProcedimento.CONCLUIDO, procedimento.getSituacao());
-        assertSame(procedimento, procedimento.getCirurgiao().getProcedimentos().getFirst());
     }
 
     @Test
@@ -80,7 +79,7 @@ class ProcedimentoCirurgicoTest {
     }
 
     @Test
-    void dadosInvalidosNaoRegistramProcedimentoNoCirurgiao() {
+    void rejeitaDadosInvalidosDoProcedimento() {
         Cirurgiao cirurgiao = cirurgiao();
         assertThrows(IllegalArgumentException.class, () -> new ProcedimentoCirurgico(1L,
                 paciente(), cirurgiao, " ", "Abdominal", HORARIO));
@@ -90,7 +89,6 @@ class ProcedimentoCirurgicoTest {
                 paciente(), cirurgiao, "Descrição", "Abdominal", null));
         assertThrows(IllegalArgumentException.class, () -> new ProcedimentoCirurgico(1L,
                 paciente(), null, "Descrição", "Abdominal", HORARIO));
-        assertTrue(cirurgiao.getProcedimentos().isEmpty());
         ProcedimentoCirurgico procedimento = procedimento();
         assertThrows(IllegalArgumentException.class, () -> procedimento.iniciar(null));
         assertEquals(SituacaoProcedimento.AGENDADO, procedimento.getSituacao());

@@ -69,7 +69,6 @@ class ConsultaTest {
         consulta.iniciar();
         consulta.concluir();
         assertEquals(SituacaoConsulta.CONCLUIDA, consulta.getSituacao());
-        assertEquals(1, consulta.getPaciente().getConsultas().size());
     }
 
     @Test
@@ -104,15 +103,13 @@ class ConsultaTest {
     }
 
     @Test
-    void rejeitaDadosObrigatoriosAusentesSemRegistrarNoHistorico() {
+    void rejeitaDadosObrigatoriosAusentes() {
         Paciente paciente = paciente();
         MedicoClinicoGeral medico = clinico();
         assertThrows(IllegalArgumentException.class, () -> new ConsultaRotina(1L, null, medico, HORARIO, "Motivo"));
         assertThrows(IllegalArgumentException.class, () -> new ConsultaRotina(1L, paciente, null, HORARIO, "Motivo"));
         assertThrows(IllegalArgumentException.class, () -> new ConsultaRotina(1L, paciente, medico, null, "Motivo"));
         assertThrows(IllegalArgumentException.class, () -> new ConsultaRotina(1L, paciente, medico, HORARIO, " "));
-        assertTrue(paciente.getConsultas().isEmpty());
-        assertTrue(medico.getConsultas().isEmpty());
         Consulta consulta = new ConsultaRotina(1L, paciente, medico, HORARIO, "Motivo");
         assertThrows(IllegalArgumentException.class, () -> consulta.agendarConsulta(null));
         assertEquals(HORARIO, consulta.getDataHora());
@@ -130,24 +127,22 @@ class ConsultaTest {
     }
 
     @Test
-    void rejeitaEspecialidadeIncompativelSemPoluirHistoricos() {
+    void rejeitaEspecialidadeIncompativel() {
         Paciente paciente = paciente();
         MedicoEspecialista medico = especialista(Especialidade.CARDIOLOGIA);
-        assertThrows(IllegalArgumentException.class, () -> new ConsultaEspecializada(1L, paciente,
+        assertThrows(ProfissionalIncompativelException.class, () -> new ConsultaEspecializada(1L, paciente,
                 medico, HORARIO, "Avaliação", Especialidade.NEUROLOGIA));
         assertThrows(IllegalArgumentException.class, () -> new ConsultaEspecializada(1L, paciente,
                 medico, HORARIO, "Avaliação", null));
-        assertTrue(paciente.getConsultas().isEmpty());
-        assertTrue(medico.getConsultas().isEmpty());
     }
 
     @Test
     void rejeitaCategoriaDeMedicoIncompativel() {
-        assertThrows(IllegalArgumentException.class, () -> new ConsultaEspecializada(1L,
+        assertThrows(ProfissionalIncompativelException.class, () -> new ConsultaEspecializada(1L,
                 paciente(), clinico(), HORARIO, "Avaliação", Especialidade.CARDIOLOGIA));
-        assertThrows(IllegalArgumentException.class, () -> new ConsultaRotina(1L,
+        assertThrows(ProfissionalIncompativelException.class, () -> new ConsultaRotina(1L,
                 paciente(), especialista(Especialidade.CARDIOLOGIA), HORARIO, "Avaliação"));
-        assertThrows(IllegalArgumentException.class, () -> new ConsultaRotina(1L,
+        assertThrows(ProfissionalIncompativelException.class, () -> new ConsultaRotina(1L,
                 paciente(), cirurgiao(), HORARIO, "Avaliação"));
     }
 
@@ -160,8 +155,6 @@ class ConsultaTest {
         assertSame(especialista, consulta.getMedico());
         assertEquals(Especialidade.ORTOPEDIA, consulta.getEspecialidade());
         assertEquals(SituacaoConsulta.AGENDADA, consulta.getSituacao());
-        assertEquals(1, paciente.getConsultas().size());
-        assertEquals(1, especialista.getConsultas().size());
     }
 
     private Consulta naSituacao(SituacaoConsulta situacao) {

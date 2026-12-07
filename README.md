@@ -20,7 +20,7 @@ O sistema é dividido em duas aplicações:
 | Parte | Tecnologias | Situação |
 | --- | --- | --- |
 | **Backend** (`codigo/backend`) | Java 21, Spring Boot 4.1.2, Spring Data JPA, Bean Validation, PostgreSQL (Supabase), Maven | API REST funcional, com persistência em banco |
-| **Frontend** (`codigo/frontend`) | React 19, React Router 7, Vite 8 | Protótipo estático: telas prontas, ainda **não integradas** à API |
+| **Frontend** (`codigo/frontend`) | React 19, React Router 7, Vite 8 | Integrado à API REST (proxy `/api` do Vite); telas para todos os módulos |
 
 ### Funcionalidades do backend
 
@@ -59,12 +59,33 @@ O sistema é dividido em duas aplicações:
 
 ## Como executar (resumo)
 
-Pré-requisitos: JDK 21, Node.js e acesso a um PostgreSQL com o schema do sistema já criado.
+Pré-requisitos: JDK 21+, Node.js e acesso a um PostgreSQL com o schema do sistema já criado. Antes de rodar o backend, crie o arquivo `codigo/backend/.env` com as credenciais do banco (veja [docs/desenvolvimento.md](docs/desenvolvimento.md)).
+
+### Backend e frontend juntos (recomendado)
+
+O frontend tem um script que sobe as duas aplicações de uma vez (via `concurrently`):
+
+```bash
+cd codigo/frontend
+npm install
+
+# Linux / macOS
+npm run dev:all
+
+# Windows
+npm run dev:all:windows
+```
+
+Isso executa, em paralelo:
+
+- **BACK** — `spring-boot:run` pelo Maven Wrapper (`./mvnw` ou `mvnw.cmd` no Windows), backend na porta **8080**;
+- **FRONT** — `vite` (frontend na porta **5173**, com proxy `/api` apontando para o backend).
+
+### Separadamente
 
 ```bash
 # Backend (porta padrão 8080)
 cd codigo/backend
-# crie o arquivo .env com as credenciais do banco (veja docs/desenvolvimento.md)
 ./mvnw spring-boot:run          # Windows: .\mvnw.cmd spring-boot:run
 
 # Frontend (porta padrão do Vite: 5173)

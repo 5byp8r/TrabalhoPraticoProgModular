@@ -106,6 +106,6 @@ O passo a passo completo, incluindo o arquivo `.env`, está em [docs/desenvolvim
 | [docs/banco-de-dados.md](docs/banco-de-dados.md) | Mapeamento entidade-tabela e script do banco |
 | [docs/desenvolvimento.md](docs/desenvolvimento.md) | Configuração do ambiente, testes, estado atual e limitações conhecidas |
 | [docs/Cartões_CRC.md](docs/Cart%C3%B5es_CRC.md) | Cartões CRC da modelagem inicial |
-| `docs/diagramas/` | Diagrama de classes e modelo de domínio (imagens e arquivo `.asta`) |
+| [docs/diagramas/](docs/diagramas/) | Diagrama de classes e modelo de domínio (imagens e arquivo `.asta`) |
 
 > **Documentos históricos:** `docs/ModelsSprint2.md` e `docs/ServicesSprint2.md` descrevem a Sprint 2, quando os services usavam dados em memória (`DadosHospitalares`). Essa classe não existe mais; para o estado atual, use os documentos da tabela acima.

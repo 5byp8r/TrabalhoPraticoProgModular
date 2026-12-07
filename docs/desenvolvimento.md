@@ -16,9 +16,9 @@
 Crie o arquivo `codigo/backend/.env` (ele é ignorado pelo Git) com as credenciais:
 
 ```properties
-SUPABASE_DB_URL=jdbc:postgresql://db.<projeto>.supabase.co:5432/postgres
-SUPABASE_DB_USER=postgres
-SUPABASE_DB_PASSWORD=<sua-senha>
+SUPABASE_DB_URL=jdbc:postgresql://aws-0-us-east-2.pooler.supabase.com:5432/postgres
+SUPABASE_DB_USER=postgres.pfkwfxxtppkagqbsgfjq
+SUPABASE_DB_PASSWORD=CQTUP2xx2gJ5qF
 ```
 
 O `application.properties` importa esse arquivo com `spring.config.import=optional:file:.env[.properties]`, então ele é lido a partir do **diretório de execução**: rode os comandos dentro de `codigo/backend`. As mesmas variáveis também podem ser definidas no ambiente do sistema.

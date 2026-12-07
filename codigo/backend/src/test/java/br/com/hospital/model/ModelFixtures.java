@@ -37,7 +37,10 @@ final class ModelFixtures {
                 "Abdominal", HORARIO);
     }
 
+    /** Cria a internação e ocupa a vaga, como faz o InternacaoService. */
     static Internacao internar(Paciente paciente, Quarto quarto) {
-        return new Internacao(7L, paciente, clinico(), quarto, ENTRADA, ENTRADA.plusDays(2), null);
+        Internacao internacao = new Internacao(7L, paciente, clinico(), quarto, ENTRADA, ENTRADA.plusDays(2), null);
+        quarto.admitir(internacao);
+        return internacao;
     }
 }

@@ -24,6 +24,18 @@ public interface ProcedimentoCirurgicoRepository extends JpaRepository<Procedime
 
     boolean existsByCirurgiaoIdAndSituacao(Long cirurgiaoId, SituacaoProcedimento situacao);
 
+    /** Procedimentos nao cancelados do paciente previstos para o exato instante. */
+    @Query("""
+            select count(p) > 0 from ProcedimentoCirurgico p
+            where p.paciente.id = :pacienteId
+              and p.dataHoraPrevista = :instante
+              and p.situacao <> br.com.hospital.model.SituacaoProcedimento.CANCELADO
+              and (:ignorarId is null or p.id <> :ignorarId)
+            """)
+    boolean existeConflitoHorarioPaciente(@Param("pacienteId") Long pacienteId,
+            @Param("instante") OffsetDateTime instante,
+            @Param("ignorarId") Long ignorarId);
+
     List<ProcedimentoCirurgico> findByPacienteId(Long pacienteId);
 
     boolean existsByPacienteId(Long pacienteId);

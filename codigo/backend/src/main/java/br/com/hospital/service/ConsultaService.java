@@ -12,6 +12,7 @@ import br.com.hospital.model.Especialidade;
 import br.com.hospital.model.MedicoClinicoGeral;
 import br.com.hospital.model.MedicoEspecialista;
 import br.com.hospital.model.Paciente;
+import br.com.hospital.model.ProfissionalIncompativelException;
 import br.com.hospital.model.ProfissionalSaude;
 import br.com.hospital.model.SituacaoConsulta;
 import br.com.hospital.repository.ConsultaRepository;
@@ -39,6 +40,7 @@ public class ConsultaService {
         Paciente paciente = pacientes.buscarPorId(pacienteId);
         ProfissionalSaude medico = profissionais.buscarPorId(medicoId);
         disponibilidade.exigirDisponibilidade(medico, horario, null);
+        disponibilidade.exigirPacienteDisponivel(paciente, horario, null);
         return consultas.save(new ConsultaRotina(null, paciente, medico, horario, motivo));
     }
 
@@ -48,6 +50,7 @@ public class ConsultaService {
         Paciente paciente = pacientes.buscarPorId(pacienteId);
         ProfissionalSaude medico = profissionais.buscarPorId(medicoId);
         disponibilidade.exigirDisponibilidade(medico, horario, null);
+        disponibilidade.exigirPacienteDisponivel(paciente, horario, null);
         return consultas.save(
                 new ConsultaEspecializada(null, paciente, medico, horario, motivo, especialidade));
     }
@@ -56,10 +59,10 @@ public class ConsultaService {
     public ConsultaEspecializada encaminhar(Long clinicoId, Long pacienteId, Long especialistaId,
             LocalDateTime horario, String motivo) {
         if (!(profissionais.buscarPorId(clinicoId) instanceof MedicoClinicoGeral)) {
-            throw new IllegalArgumentException("O encaminhamento deve ser realizado por um clínico geral.");
+            throw new ProfissionalIncompativelException("O encaminhamento deve ser realizado por um clínico geral.");
         }
         if (!(profissionais.buscarPorId(especialistaId) instanceof MedicoEspecialista especialista)) {
-            throw new IllegalArgumentException("O profissional de destino deve ser especialista.");
+            throw new ProfissionalIncompativelException("O profissional de destino deve ser especialista.");
         }
         return agendarEspecializada(pacienteId, especialistaId, horario, motivo, especialista.getEspecialidade());
     }
@@ -70,7 +73,7 @@ public class ConsultaService {
             throw new IllegalArgumentException("O identificador deve ser informado.");
         }
         return consultas.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Registro não encontrado: " + id));
+                .orElseThrow(() -> new NoSuchElementException("Registro nao encontrado: " + id));
     }
 
     @Transactional(readOnly = true)
@@ -82,6 +85,7 @@ public class ConsultaService {
     public Consulta reagendar(Long id, LocalDateTime horario) {
         Consulta consulta = buscarPorId(id);
         disponibilidade.exigirDisponibilidade(consulta.getMedico(), horario, consulta.getId());
+        disponibilidade.exigirPacienteDisponivel(consulta.getPaciente(), horario, consulta.getId());
         consulta.agendarConsulta(horario);
         return consultas.save(consulta);
     }

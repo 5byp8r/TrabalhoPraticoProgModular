@@ -5,6 +5,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import br.com.hospital.model.AtendimentoIndisponivelException;
+import br.com.hospital.model.Paciente;
 import br.com.hospital.model.ProfissionalSaude;
 import br.com.hospital.model.SituacaoConsulta;
 import br.com.hospital.model.SituacaoEmergencia;
@@ -48,7 +50,27 @@ public class DisponibilidadeService {
     @Transactional(readOnly = true)
     public void exigirDisponibilidade(ProfissionalSaude profissional, LocalDateTime horario, Long ignorarId) {
         if (!estaDisponivel(profissional, horario, ignorarId)) {
-            throw new IllegalStateException("O profissional já possui um atendimento neste horário.");
+            throw new AtendimentoIndisponivelException("O profissional já possui um atendimento neste horário.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public boolean pacienteDisponivel(Paciente paciente, LocalDateTime horario, Long ignorarId) {
+        if (horario == null) {
+            throw new IllegalArgumentException("A data e o horário devem ser informados.");
+        }
+        Long pacienteId = paciente.getId();
+        boolean consultaConflitante = consultas.existeConflitoHorarioPaciente(
+                pacienteId, horario.toLocalDate(), horario.toLocalTime(), ignorarId);
+        boolean cirurgiaConflitante = procedimentos.existeConflitoHorarioPaciente(
+                pacienteId, paraOffset(horario), ignorarId);
+        return !consultaConflitante && !cirurgiaConflitante;
+    }
+
+    @Transactional(readOnly = true)
+    public void exigirPacienteDisponivel(Paciente paciente, LocalDateTime horario, Long ignorarId) {
+        if (!pacienteDisponivel(paciente, horario, ignorarId)) {
+            throw new AtendimentoIndisponivelException("O paciente já possui um atendimento neste horário.");
         }
     }
 
@@ -59,7 +81,7 @@ public class DisponibilidadeService {
                 || procedimentos.existsByCirurgiaoIdAndSituacao(id, SituacaoProcedimento.EM_ANDAMENTO)
                 || emergencias.existsByResponsavelIdAndSituacao(id, SituacaoEmergencia.EM_ATENDIMENTO);
         if (ocupado) {
-            throw new IllegalStateException("O profissional já está realizando um atendimento.");
+            throw new AtendimentoIndisponivelException("O profissional já está realizando um atendimento.");
         }
     }
 

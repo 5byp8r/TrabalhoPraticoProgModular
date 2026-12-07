@@ -20,7 +20,7 @@ public class ConsultaRotina extends Consulta {
     @Override
     public void validarCondicoes() {
         if (!(getMedico() instanceof MedicoClinicoGeral)) {
-            throw new IllegalArgumentException("A consulta de rotina deve ser realizada por um clínico geral.");
+            throw new ProfissionalIncompativelException("A consulta de rotina deve ser realizada por um clínico geral.");
         }
     }
 }

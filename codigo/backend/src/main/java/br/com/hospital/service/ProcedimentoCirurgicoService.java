@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.hospital.model.Cirurgiao;
 import br.com.hospital.model.Paciente;
 import br.com.hospital.model.ProcedimentoCirurgico;
+import br.com.hospital.model.ProfissionalIncompativelException;
 import br.com.hospital.repository.ProcedimentoCirurgicoRepository;
 
 @Service
@@ -33,9 +34,11 @@ public class ProcedimentoCirurgicoService {
             String tipoCirurgia, LocalDateTime horario) {
         Paciente paciente = pacientes.buscarPorId(pacienteId);
         if (!(profissionais.buscarPorId(cirurgiaoId) instanceof Cirurgiao cirurgiao)) {
-            throw new IllegalArgumentException("O procedimento exige um cirurgião responsável.");
+            throw new ProfissionalIncompativelException(
+                    "O procedimento exige um cirurgião habilitado como responsável.");
         }
         disponibilidade.exigirDisponibilidade(cirurgiao, horario, null);
+        disponibilidade.exigirPacienteDisponivel(paciente, horario, null);
         return procedimentos.save(
                 new ProcedimentoCirurgico(null, paciente, cirurgiao, descricao, tipoCirurgia, horario));
     }

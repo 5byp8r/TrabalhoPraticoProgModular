@@ -63,7 +63,7 @@ public class Quarto {
             throw new IllegalArgumentException("A internação deve estar ativa e pertencer a este quarto.");
         }
         if (!possuiVaga()) {
-            throw new IllegalStateException("O quarto está sem vagas ou em manutenção.");
+            throw new QuartoSemVagasException("O quarto está sem vagas ou em manutenção.");
         }
         quantidadeAtual++;
         atualizarSituacao();

@@ -1,14 +1,46 @@
 package br.com.hospital.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
+@Entity
+@Table(name = "consulta")
+@Inheritance(strategy = InheritanceType.JOINED)
 public abstract class Consulta extends Atendimento {
 
-    private final ProfissionalSaude medico;
-    private LocalDateTime dataHora;
-    private final String motivo;
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "medico_id")
+    private ProfissionalSaude medico;
+
+    @Column(name = "data")
+    private LocalDate data;
+
+    @Column(name = "horario")
+    private LocalTime horario;
+
+    @Column(name = "motivo")
+    private String motivo;
+
+    @Column(name = "observacoes")
     private String observacoes;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "situacao", nullable = false)
     private SituacaoConsulta situacao = SituacaoConsulta.AGENDADA;
+
+    protected Consulta() {
+    }
 
     protected Consulta(Long id, Paciente paciente, ProfissionalSaude medico,
             LocalDateTime dataHora, String motivo) {
@@ -17,18 +49,21 @@ public abstract class Consulta extends Atendimento {
             throw new IllegalArgumentException("Informe médico, data, horário e motivo da consulta.");
         }
         this.medico = medico;
-        this.dataHora = dataHora;
+        this.data = dataHora.toLocalDate();
+        this.horario = dataHora.toLocalTime();
         this.motivo = motivo.trim();
     }
 
-    // Chamado pela classe concreta somente depois de validar todos os seus atributos.
-    protected final void registrarNosHistoricos() {
-        getPaciente().registrarConsulta(this);
-        medico.registrarConsulta(this);
+    public ProfissionalSaude getMedico() { return medico; }
+
+    public LocalDate getData() { return data; }
+
+    public LocalTime getHorario() { return horario; }
+
+    public LocalDateTime getDataHora() {
+        return (data == null || horario == null) ? null : LocalDateTime.of(data, horario);
     }
 
-    public ProfissionalSaude getMedico() { return medico; }
-    public LocalDateTime getDataHora() { return dataHora; }
     public String getMotivo() { return motivo; }
     public String getObservacoes() { return observacoes; }
     public SituacaoConsulta getSituacao() { return situacao; }
@@ -68,7 +103,8 @@ public abstract class Consulta extends Atendimento {
             throw new IllegalArgumentException("A data e o horário devem ser informados.");
         }
         validarCondicoes();
-        dataHora = novaDataHora;
+        this.data = novaDataHora.toLocalDate();
+        this.horario = novaDataHora.toLocalTime();
         observacoes = null;
         situacao = SituacaoConsulta.AGENDADA;
     }
@@ -112,6 +148,6 @@ public abstract class Consulta extends Atendimento {
 
     public void imprimirInformacoes() {
         System.out.printf("Consulta %s: %s, médico %s, %s, %s%n",
-                getId(), getPaciente().getNome(), medico.getNome(), dataHora, situacao);
+                getId(), getPaciente().getNome(), medico.getNome(), getDataHora(), situacao);
     }
 }

@@ -1,17 +1,50 @@
 package br.com.hospital.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.time.LocalDate;
 
+@Entity
+@Table(name = "internacao")
 public class Internacao {
 
-    private final Long id;
-    private final Paciente paciente;
-    private final ProfissionalSaude responsavel;
-    private final LocalDate dataEntrada;
-    private final LocalDate previsaoAlta;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "paciente_id")
+    private Paciente paciente;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "responsavel_id")
+    private ProfissionalSaude responsavel;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "quarto_id")
+    private Quarto quarto;
+
+    @Column(name = "data_entrada")
+    private LocalDate dataEntrada;
+
+    @Column(name = "previsao_alta")
+    private LocalDate previsaoAlta;
+
+    @Column(name = "data_alta")
     private LocalDate dataAlta;
+
+    @Column(name = "observacoes")
     private String observacoes;
-    private final Quarto quarto;
+
+    protected Internacao() {
+    }
 
     public Internacao(Long id, Paciente paciente, ProfissionalSaude responsavel,
             Quarto quarto, LocalDate dataEntrada, LocalDate previsaoAlta, String observacoes) {
@@ -21,9 +54,6 @@ public class Internacao {
         if (previsaoAlta != null && previsaoAlta.isBefore(dataEntrada)) {
             throw new IllegalArgumentException("A previsão de alta não pode anteceder a entrada.");
         }
-        if (paciente.getInternacoes().stream().anyMatch(Internacao::isAtiva)) {
-            throw new IllegalStateException("O paciente já possui uma internação ativa.");
-        }
         this.id = id;
         this.paciente = paciente;
         this.responsavel = responsavel;
@@ -31,9 +61,6 @@ public class Internacao {
         this.dataEntrada = dataEntrada;
         this.previsaoAlta = previsaoAlta;
         this.observacoes = observacoes;
-        quarto.admitir(this);
-        paciente.registrarInternacao(this);
-        responsavel.registrarInternacao(this);
     }
 
     public Long getId() { return id; }

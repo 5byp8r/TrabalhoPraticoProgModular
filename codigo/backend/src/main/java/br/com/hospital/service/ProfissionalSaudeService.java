@@ -2,105 +2,126 @@ package br.com.hospital.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.NoSuchElementException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import br.com.hospital.model.Cirurgiao;
 import br.com.hospital.model.Especialidade;
 import br.com.hospital.model.MedicoClinicoGeral;
 import br.com.hospital.model.MedicoEspecialista;
 import br.com.hospital.model.ProfissionalSaude;
+import br.com.hospital.repository.AtendimentoEmergenciaRepository;
+import br.com.hospital.repository.ConsultaRepository;
+import br.com.hospital.repository.InternacaoRepository;
+import br.com.hospital.repository.ProcedimentoCirurgicoRepository;
+import br.com.hospital.repository.ProfissionalSaudeRepository;
 
 @Service
 public class ProfissionalSaudeService {
-    private final DadosHospitalares dados;
 
-    public ProfissionalSaudeService(DadosHospitalares dados) { this.dados = dados; }
+    private final ProfissionalSaudeRepository profissionais;
+    private final ConsultaRepository consultas;
+    private final InternacaoRepository internacoes;
+    private final ProcedimentoCirurgicoRepository procedimentos;
+    private final AtendimentoEmergenciaRepository emergencias;
+    private final DisponibilidadeService disponibilidade;
 
-    public MedicoClinicoGeral cadastrarClinicoGeral(String nome, String registro, String telefone, String email) {
-        synchronized (dados) {
-            validarCadastro(nome, registro, telefone, email);
-            return dados.profissionais.adicionar(id ->
-                    new MedicoClinicoGeral(id, nome.trim(), registro.trim(), telefone.trim(), email.trim()));
-        }
+    public ProfissionalSaudeService(ProfissionalSaudeRepository profissionais,
+            ConsultaRepository consultas,
+            InternacaoRepository internacoes,
+            ProcedimentoCirurgicoRepository procedimentos,
+            AtendimentoEmergenciaRepository emergencias,
+            DisponibilidadeService disponibilidade) {
+        this.profissionais = profissionais;
+        this.consultas = consultas;
+        this.internacoes = internacoes;
+        this.procedimentos = procedimentos;
+        this.emergencias = emergencias;
+        this.disponibilidade = disponibilidade;
     }
 
+    @Transactional
+    public MedicoClinicoGeral cadastrarClinicoGeral(String nome, String registro, String telefone, String email) {
+        validarCadastro(nome, registro, telefone, email);
+        return profissionais.save(
+                new MedicoClinicoGeral(null, nome.trim(), registro.trim(), telefone.trim(), email.trim()));
+    }
+
+    @Transactional
     public MedicoEspecialista cadastrarEspecialista(String nome, String registro, String telefone,
             String email, Especialidade especialidade) {
-        synchronized (dados) {
-            validarCadastro(nome, registro, telefone, email);
-            return dados.profissionais.adicionar(id ->
-                    new MedicoEspecialista(id, nome.trim(), registro.trim(), telefone.trim(), email.trim(), especialidade));
-        }
+        validarCadastro(nome, registro, telefone, email);
+        return profissionais.save(new MedicoEspecialista(
+                null, nome.trim(), registro.trim(), telefone.trim(), email.trim(), especialidade));
     }
 
+    @Transactional
     public Cirurgiao cadastrarCirurgiao(String nome, String registro, String telefone, String email, String area) {
-        synchronized (dados) {
-            validarCadastro(nome, registro, telefone, email);
-            return dados.profissionais.adicionar(id ->
-                    new Cirurgiao(id, nome.trim(), registro.trim(), telefone.trim(), email.trim(), area));
-        }
+        validarCadastro(nome, registro, telefone, email);
+        return profissionais.save(
+                new Cirurgiao(null, nome.trim(), registro.trim(), telefone.trim(), email.trim(), area));
     }
 
+    @Transactional(readOnly = true)
     public ProfissionalSaude buscarPorId(Long id) {
-        synchronized (dados) { return dados.profissionais.buscar(id); }
+        if (id == null) {
+            throw new IllegalArgumentException("O identificador deve ser informado.");
+        }
+        return profissionais.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Registro não encontrado: " + id));
     }
 
+    @Transactional(readOnly = true)
     public List<ProfissionalSaude> listar() {
-        synchronized (dados) { return dados.profissionais.listar(); }
+        return List.copyOf(profissionais.findAll());
     }
 
+    @Transactional(readOnly = true)
     public List<MedicoEspecialista> listarPorEspecialidade(Especialidade especialidade) {
-        synchronized (dados) {
-            if (especialidade == null) {
-                throw new IllegalArgumentException("Informe a especialidade.");
-            }
-            return dados.profissionais.listar().stream().filter(MedicoEspecialista.class::isInstance)
-                    .map(MedicoEspecialista.class::cast)
-                    .filter(p -> p.getEspecialidade() == especialidade).toList();
+        if (especialidade == null) {
+            throw new IllegalArgumentException("Informe a especialidade.");
         }
+        return profissionais.findEspecialistasByEspecialidade(especialidade);
     }
 
+    @Transactional(readOnly = true)
     public List<MedicoEspecialista> listarDisponiveis(Especialidade especialidade, LocalDateTime horario) {
-        synchronized (dados) {
-            if (horario == null) {
-                throw new IllegalArgumentException("Informe a data e o horário.");
-            }
-            return listarPorEspecialidade(especialidade).stream()
-                    .filter(p -> dados.estaDisponivel(p, horario, null)).toList();
+        if (horario == null) {
+            throw new IllegalArgumentException("Informe a data e o horário.");
         }
+        return listarPorEspecialidade(especialidade).stream()
+                .filter(p -> disponibilidade.estaDisponivel(p, horario, null)).toList();
     }
 
+    @Transactional
     public ProfissionalSaude atualizar(Long id, String nome, String telefone, String email) {
-        synchronized (dados) {
-            ProfissionalSaude profissional = dados.profissionais.buscar(id);
-            validarContato(nome, telefone, email);
-            profissional.editarDados(nome, telefone.trim(), email.trim());
-            return profissional;
-        }
+        ProfissionalSaude profissional = buscarPorId(id);
+        validarContato(nome, telefone, email);
+        profissional.editarDados(nome, telefone.trim(), email.trim());
+        return profissionais.save(profissional);
     }
 
+    @Transactional
     public void excluir(Long id) {
-        synchronized (dados) {
-            ProfissionalSaude profissional = dados.profissionais.buscar(id);
-            if (!profissional.getConsultas().isEmpty() || !profissional.getInternacoes().isEmpty()
-                    || dados.procedimentos.listar().stream().anyMatch(p -> p.getCirurgiao() == profissional)
-                    || dados.emergencias.listar().stream().anyMatch(e -> e.getResponsavel() == profissional)) {
-                throw new IllegalStateException("O profissional possui histórico de atendimentos e não pode ser excluído.");
-            }
-            dados.profissionais.remover(id);
+        ProfissionalSaude profissional = buscarPorId(id);
+        if (consultas.existsByMedicoId(id) || internacoes.existsByResponsavelId(id)
+                || procedimentos.existsByCirurgiaoId(id) || emergencias.existsByResponsavelId(id)) {
+            throw new IllegalStateException("O profissional possui histórico de atendimentos e não pode ser excluído.");
         }
+        profissionais.delete(profissional);
     }
 
     private void validarCadastro(String nome, String registro, String telefone, String email) {
         validarContato(nome, telefone, email);
-        String numero = DadosHospitalares.exigirTexto(registro, "o registro profissional");
-        if (dados.profissionais.listar().stream().anyMatch(p -> p.getRegistroProfissional().equalsIgnoreCase(numero))) {
+        String numero = Validacoes.exigirTexto(registro, "o registro profissional");
+        if (profissionais.existsByRegistroProfissionalIgnoreCase(numero)) {
             throw new IllegalStateException("Já existe um profissional com este registro.");
         }
     }
 
     private void validarContato(String nome, String telefone, String email) {
-        DadosHospitalares.exigirTexto(nome, "o nome");
-        DadosHospitalares.exigirTexto(telefone, "o telefone");
-        DadosHospitalares.exigirTexto(email, "o e-mail");
+        Validacoes.exigirTexto(nome, "o nome");
+        Validacoes.exigirTexto(telefone, "o telefone");
+        Validacoes.exigirTexto(email, "o e-mail");
     }
 }

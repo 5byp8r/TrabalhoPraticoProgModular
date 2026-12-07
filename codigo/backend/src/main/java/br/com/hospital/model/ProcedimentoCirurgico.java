@@ -1,18 +1,52 @@
 package br.com.hospital.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 
+@Entity
+@Table(name = "procedimento_cirurgico")
 public class ProcedimentoCirurgico extends Atendimento {
 
-    private final Cirurgiao cirurgiao;
-    private final String descricao;
-    private final String tipoCirurgia;
-    private final LocalDateTime dataHoraPrevista;
-    private LocalDateTime inicioEfetivo;
-    private LocalDateTime fimEfetivo;
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "cirurgiao_id")
+    private Cirurgiao cirurgiao;
+
+    @Column(name = "descricao")
+    private String descricao;
+
+    @Column(name = "tipo_cirurgia")
+    private String tipoCirurgia;
+
+    @Column(name = "data_hora_prevista")
+    private OffsetDateTime dataHoraPrevista;
+
+    @Column(name = "inicio_efetivo")
+    private OffsetDateTime inicioEfetivo;
+
+    @Column(name = "fim_efetivo")
+    private OffsetDateTime fimEfetivo;
+
+    @Column(name = "observacoes_pre")
     private String observacoesPre;
+
+    @Column(name = "observacoes_pos")
     private String observacoesPos;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "situacao", nullable = false)
     private SituacaoProcedimento situacao = SituacaoProcedimento.AGENDADO;
+
+    protected ProcedimentoCirurgico() {
+    }
 
     public ProcedimentoCirurgico(Long id, Paciente paciente, Cirurgiao cirurgiao,
             String descricao, String tipoCirurgia, LocalDateTime dataHoraPrevista) {
@@ -20,17 +54,16 @@ public class ProcedimentoCirurgico extends Atendimento {
         this.cirurgiao = cirurgiao;
         this.descricao = descricao == null ? null : descricao.trim();
         this.tipoCirurgia = tipoCirurgia == null ? null : tipoCirurgia.trim();
-        this.dataHoraPrevista = dataHoraPrevista;
+        this.dataHoraPrevista = paraOffset(dataHoraPrevista);
         validarCondicoes();
-        cirurgiao.registrarProcedimento(this);
     }
 
     public Cirurgiao getCirurgiao() { return cirurgiao; }
     public String getDescricao() { return descricao; }
     public String getTipoCirurgia() { return tipoCirurgia; }
-    public LocalDateTime getDataHoraPrevista() { return dataHoraPrevista; }
-    public LocalDateTime getInicioEfetivo() { return inicioEfetivo; }
-    public LocalDateTime getFimEfetivo() { return fimEfetivo; }
+    public LocalDateTime getDataHoraPrevista() { return paraLocal(dataHoraPrevista); }
+    public LocalDateTime getInicioEfetivo() { return paraLocal(inicioEfetivo); }
+    public LocalDateTime getFimEfetivo() { return paraLocal(fimEfetivo); }
     public String getObservacoesPre() { return observacoesPre; }
     public String getObservacoesPos() { return observacoesPos; }
     public SituacaoProcedimento getSituacao() { return situacao; }
@@ -53,7 +86,7 @@ public class ProcedimentoCirurgico extends Atendimento {
             throw new IllegalArgumentException("O horário de início deve ser informado.");
         }
         validarCondicoes();
-        inicioEfetivo = inicio;
+        inicioEfetivo = paraOffset(inicio);
         situacao = SituacaoProcedimento.EM_ANDAMENTO;
     }
 
@@ -63,10 +96,10 @@ public class ProcedimentoCirurgico extends Atendimento {
 
     public void concluir(LocalDateTime fim) {
         exigirSituacao(SituacaoProcedimento.EM_ANDAMENTO);
-        if (fim == null || fim.isBefore(inicioEfetivo)) {
+        if (fim == null || fim.isBefore(getInicioEfetivo())) {
             throw new IllegalArgumentException("O fim deve ser igual ou posterior ao início do procedimento.");
         }
-        fimEfetivo = fim;
+        fimEfetivo = paraOffset(fim);
         situacao = SituacaoProcedimento.CONCLUIDO;
     }
 
@@ -96,5 +129,14 @@ public class ProcedimentoCirurgico extends Atendimento {
         if (situacao != esperada) {
             throw new IllegalStateException("O procedimento deve estar em " + esperada + ".");
         }
+    }
+
+    private static OffsetDateTime paraOffset(LocalDateTime valor) {
+        return valor == null ? null : valor.atZone(ZoneId.systemDefault()).toOffsetDateTime();
+    }
+
+    private static LocalDateTime paraLocal(OffsetDateTime valor) {
+        return valor == null ? null
+                : valor.atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
     }
 }

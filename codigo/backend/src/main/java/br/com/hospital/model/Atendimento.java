@@ -1,9 +1,31 @@
 package br.com.hospital.model;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "atendimento")
+@Inheritance(strategy = InheritanceType.JOINED)
 public abstract class Atendimento {
 
-    private final Long id;
-    private final Paciente paciente;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "paciente_id")
+    private Paciente paciente;
+
+    protected Atendimento() {
+    }
 
     protected Atendimento(Long id, Paciente paciente) {
         if (paciente == null) {

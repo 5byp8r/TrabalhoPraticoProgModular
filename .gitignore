@@ -24,5 +24,6 @@ dist-ssr
 *.sw?
 *.lock
 
+/supabase
 /*.md
 !README.md

@@ -1,8 +1,15 @@
 package br.com.hospital.model;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
+@Entity
+@Table(name = "medico_clinico_geral")
 public class MedicoClinicoGeral extends ProfissionalSaude {
+
+    protected MedicoClinicoGeral() {
+    }
 
     public MedicoClinicoGeral(
             Long id,
@@ -11,11 +18,11 @@ public class MedicoClinicoGeral extends ProfissionalSaude {
             String telefone,
             String email) {
 
-        super(id, nome, registroProfissional, telefone, email);
+        super(id, TipoProfissional.CLINICO_GERAL, nome, registroProfissional, telefone, email);
     }
 
     public void consulta(ConsultaRotina consulta) {
-        if (consulta == null || consulta.getMedico() != this) {
+        if (consulta == null || !pertenceAMim(consulta.getMedico())) {
             throw new IllegalArgumentException("A consulta deve pertencer a este clínico geral.");
         }
         consulta.iniciar();
@@ -28,5 +35,9 @@ public class MedicoClinicoGeral extends ProfissionalSaude {
         }
         return new ConsultaEspecializada(id, paciente, especialista, dataHora,
                 motivo, especialista.getEspecialidade());
+    }
+
+    private boolean pertenceAMim(ProfissionalSaude medico) {
+        return medico != null && medico.getId() != null && medico.getId().equals(getId());
     }
 }

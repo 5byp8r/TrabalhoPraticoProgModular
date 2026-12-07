@@ -1,8 +1,14 @@
 package br.com.hospital.model;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "medico_especialista")
 public class MedicoEspecialista extends ProfissionalSaude {
 
-    private final Especialidade especialidade;
+    protected MedicoEspecialista() {
+    }
 
     public MedicoEspecialista(
             Long id,
@@ -12,24 +18,24 @@ public class MedicoEspecialista extends ProfissionalSaude {
             String email,
             Especialidade especialidade) {
 
-        super(id, nome, registroProfissional, telefone, email);
+        super(id, TipoProfissional.ESPECIALISTA, nome, registroProfissional, telefone, email);
 
         if (especialidade == null) {
             throw new IllegalArgumentException(
                     "A especialidade deve ser informada.");
         }
 
-        this.especialidade = especialidade;
-    }
-
-    public Especialidade getEspecialidade() {
-        return especialidade;
+        definirEspecialidade(especialidade);
     }
 
     public void realizaAtend(ConsultaEspecializada consulta) {
-        if (consulta == null || consulta.getMedico() != this) {
+        if (consulta == null || !pertenceAMim(consulta.getMedico())) {
             throw new IllegalArgumentException("A consulta deve pertencer a este especialista.");
         }
         consulta.iniciar();
+    }
+
+    private boolean pertenceAMim(ProfissionalSaude medico) {
+        return medico != null && medico.getId() != null && medico.getId().equals(getId());
     }
 }

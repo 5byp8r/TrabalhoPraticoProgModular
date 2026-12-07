@@ -1,16 +1,40 @@
 package br.com.hospital.model;
 
-import java.util.ArrayList;
-import java.util.List;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
+@Entity
+@Table(name = "quarto")
 public class Quarto {
 
-    private final Long id;
-    private final String numero;
-    private final int andar;
-    private final int capacidadeMaxima;
-    private final List<Internacao> internacoesAtivas = new ArrayList<>();
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "numero")
+    private String numero;
+
+    @Column(name = "andar")
+    private int andar;
+
+    @Column(name = "capacidade_maxima")
+    private int capacidadeMaxima;
+
+    @Column(name = "quantidade_atual", nullable = false)
+    private int quantidadeAtual = 0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "situacao", nullable = false)
     private SituacaoQuarto situacao = SituacaoQuarto.DISPONIVEL;
+
+    protected Quarto() {
+    }
 
     public Quarto(Long id, String numero, int andar, int capacidadeMaxima) {
         if (numero == null || numero.isBlank() || capacidadeMaxima <= 0) {
@@ -26,41 +50,38 @@ public class Quarto {
     public String getNumero() { return numero; }
     public int getAndar() { return andar; }
     public int getCapacidadeMaxima() { return capacidadeMaxima; }
-    public int getQuantidadeAtual() { return internacoesAtivas.size(); }
+    public int getQuantidadeAtual() { return quantidadeAtual; }
     public SituacaoQuarto getSituacao() { return situacao; }
 
-    public List<Internacao> getInternacoesAtivas() {
-        return List.copyOf(internacoesAtivas);
-    }
-
     public boolean possuiVaga() {
-        return situacao != SituacaoQuarto.MANUTENCAO && getQuantidadeAtual() < capacidadeMaxima;
+        return situacao != SituacaoQuarto.MANUTENCAO && quantidadeAtual < capacidadeMaxima;
     }
 
     // A ocupação só muda por meio da criação de internações e da alta.
-    void admitir(Internacao internacao) {
-        if (internacao == null || internacao.getQuarto() != this || !internacao.isAtiva()) {
+    public void admitir(Internacao internacao) {
+        if (internacao == null || !pertenceAMim(internacao.getQuarto()) || !internacao.isAtiva()) {
             throw new IllegalArgumentException("A internação deve estar ativa e pertencer a este quarto.");
         }
         if (!possuiVaga()) {
             throw new QuartoSemVagasException("O quarto está sem vagas ou em manutenção.");
         }
-        if (internacoesAtivas.contains(internacao)) {
-            throw new IllegalStateException("A internação já ocupa uma vaga neste quarto.");
-        }
-        internacoesAtivas.add(internacao);
+        quantidadeAtual++;
         atualizarSituacao();
     }
 
-    void liberar(Internacao internacao) {
-        if (!internacoesAtivas.remove(internacao)) {
+    public void liberar(Internacao internacao) {
+        if (internacao == null || !pertenceAMim(internacao.getQuarto())) {
             throw new IllegalStateException("A internação não ocupa uma vaga neste quarto.");
         }
+        if (quantidadeAtual <= 0) {
+            throw new IllegalStateException("A internação não ocupa uma vaga neste quarto.");
+        }
+        quantidadeAtual--;
         atualizarSituacao();
     }
 
     public void colocarEmManutencao() {
-        if (!internacoesAtivas.isEmpty()) {
+        if (quantidadeAtual > 0) {
             throw new IllegalStateException("Não é possível colocar um quarto com pacientes em manutenção.");
         }
         situacao = SituacaoQuarto.MANUTENCAO;
@@ -74,12 +95,22 @@ public class Quarto {
     }
 
     private void atualizarSituacao() {
-        situacao = getQuantidadeAtual() == capacidadeMaxima
+        situacao = quantidadeAtual == capacidadeMaxima
                 ? SituacaoQuarto.OCUPADO : SituacaoQuarto.DISPONIVEL;
+    }
+
+    private boolean pertenceAMim(Quarto quarto) {
+        if (quarto == null) {
+            return false;
+        }
+        if (id != null && quarto.getId() != null) {
+            return id.equals(quarto.getId());
+        }
+        return quarto == this;
     }
 
     public void imprimirInformacoes() {
         System.out.printf("Quarto %s, andar %d: %d/%d, %s%n",
-                numero, andar, getQuantidadeAtual(), capacidadeMaxima, situacao);
+                numero, andar, quantidadeAtual, capacidadeMaxima, situacao);
     }
 }

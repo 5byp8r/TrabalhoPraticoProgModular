@@ -85,8 +85,8 @@ public class QuartoController {
 
     @GetMapping("/{id}/internacoes")
     public ResponseEntity<List<InternacaoResposta>> listarInternacoesAtivas(@PathVariable Long id) {
-        Quarto quarto = quartoService.buscarPorId(id);
-        return ResponseEntity.ok(Respostas.lista(quarto.getInternacoesAtivas(), Respostas::internacao));
+        return ResponseEntity.ok(
+                Respostas.lista(quartoService.listarInternacoesAtivas(id), Respostas::internacao));
     }
 
     @DeleteMapping("/{id}")

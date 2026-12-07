@@ -1,10 +1,32 @@
 package br.com.hospital.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "atendimento_emergencia")
 public class AtendimentoEmergencia extends Atendimento {
 
-    private final PrioridadeEmergencia prioridade;
-    private final ProfissionalSaude responsavel;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "prioridade", nullable = false)
+    private PrioridadeEmergencia prioridade;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "responsavel_id")
+    private ProfissionalSaude responsavel;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "situacao", nullable = false)
     private SituacaoEmergencia situacao = SituacaoEmergencia.AGUARDANDO_AVALIACAO;
+
+    protected AtendimentoEmergencia() {
+    }
 
     public AtendimentoEmergencia(Long id, Paciente paciente,
             PrioridadeEmergencia prioridade, ProfissionalSaude responsavel) {
